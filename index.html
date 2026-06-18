@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khung Tự Đánh Giá AI Y Dược</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfaf7;
+            color: #2d3748;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+
+        .skill-card {
+            transition: all 0.3s ease;
+        }
+
+        .skill-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .custom-checkbox {
+            width: 1.2rem;
+            height: 1.2rem;
+            accent-color: #0d9488;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .level-1 { border-left: 4px solid #94a3b8; }
+        .level-2 { border-left: 4px solid #38bdf8; }
+        .level-3 { border-left: 4px solid #0d9488; }
+        .level-4 { border-left: 4px solid #7c3aed; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Chosen Palette: Warm Professional (Nền kem nhạt, Chữ xám than, Nhấn Teal và Indigo) -->
+    <!-- Application Structure Plan: 
+        1. Header: Giới thiệu mục đích.
+        2. Dashboard: Biểu đồ Radar (Chart.js) hiển thị năng lực 5 trụ cột và Tổng điểm Cấp độ 3&4.
+        3. Main Content: Chia làm 5 Section (Accordion-style) chứa danh sách Checkbox.
+        4. Result Section: Hiển thị kế hoạch hành động 30 ngày tương ứng với điểm số. 
+        Tại sao? Cấu trúc này giúp người dùng thấy ngay kết quả trực quan khi thay đổi các lựa chọn, tạo động lực rèn luyện thay vì chỉ đọc văn bản dài.
+    -->
+    <!-- Visualization & Content Choices: 
+        - Năng lực 5 trụ cột -> Radar Chart (Chart.js) -> So sánh sự cân bằng giữa các kỹ năng.
+        - Tiến độ tổng quát -> Progress Bar (HTML/CSS) -> Hiển thị mức độ hoàn thành lộ trình.
+        - Kế hoạch hành động -> Dynamic HTML Cards -> Hiển thị nội dung phù hợp dựa trên điểm JS.
+        - Cam kết: KHÔNG dùng SVG, KHÔNG dùng Mermaid JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <header class="mb-10 text-center">
+            <h1 class="text-3xl md:text-4xl font-bold text-teal-900 mb-3">AI Ứng Dụng Y - Dược</h1>
+            <p class="text-lg text-slate-600 max-w-2xl mx-auto">Khung tự đánh giá tiến bộ thực hành dành riêng cho Dược sĩ, Bác sĩ. Hãy trung thực để thấy rõ lộ trình phát triển của chính mình.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Sidebar: Dashboard -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="glass-panel p-6 rounded-2xl shadow-sm sticky top-8">
+                    <h2 class="text-xl font-bold mb-4 flex items-center">
+                        <span class="mr-2">📊</span> Biểu Đồ Năng Lực
+                    </h2>
+                    
+                    <div class="chart-container mb-6">
+                        <canvas id="skillsChart"></canvas>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="bg-teal-50 p-4 rounded-xl border border-teal-100">
+                            <p class="text-sm text-teal-800 font-medium uppercase tracking-wider">Chỉ số Thực chiến (Cấp 3 & 4)</p>
+                            <div class="flex items-end justify-between">
+                                <span id="advancedCount" class="text-4xl font-black text-teal-600">0</span>
+                                <span class="text-slate-500 pb-1">/ 20 tiêu chí</span>
+                            </div>
+                            <div class="w-full bg-slate-200 h-2 mt-2 rounded-full overflow-hidden">
+                                <div id="progressBar" class="bg-teal-500 h-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        
+                        <div id="statusBadge" class="text-center py-2 px-4 rounded-full bg-slate-100 text-slate-600 font-bold text-sm">
+                            ĐANG PHÂN TÍCH...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content: Assessment -->
+            <div class="lg:col-span-7 space-y-8">
+                
+                <section id="assessment-container">
+                    <!-- Category 1 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center mr-3 text-sm">1</span>
+                            Tư Duy Lệnh (Prompting) & Chatbot
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-1">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="0" data-level="1" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 1: Khởi động</p>
+                                        <p class="text-sm text-slate-500">Đăng nhập thành công 9 công cụ AI và phân biệt ChatGPT, Gemini, Claude.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-2">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="0" data-level="2" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 2: Sử dụng cơ bản</p>
+                                        <p class="text-sm text-slate-500">Dùng công thức Prompt 4 thành phần & kỹ thuật Hậu tố.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-3">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="0" data-level="3" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-teal-700">Cấp độ 3: Thực chiến</p>
+                                        <p class="text-sm text-slate-500">Cài đặt System Prompt riêng cho vị trí chuyên môn & dùng Voice Mode.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-4">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="0" data-level="4" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-indigo-700">Cấp độ 4: Làm chủ</p>
+                                        <p class="text-sm text-slate-500">Biến AI thành "Trợ lý cá nhân" với ChatGPT Memory và Projects.</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category 2 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center mr-3 text-sm">2</span>
+                            Kết Nối Dữ Liệu & Trợ Lý Chuyên Sâu
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-1">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="1" data-level="1" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 1</p>
+                                        <p class="text-sm text-slate-500">Upload được file PDF hoặc ảnh để AI đọc.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-2">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="1" data-level="2" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 2</p>
+                                        <p class="text-sm text-slate-500">Dùng Gemini tóm tắt Gmail/Drive; dùng AI Studio đọc Dược thư dày.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-3">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="1" data-level="3" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-teal-700">Cấp độ 3</p>
+                                        <p class="text-sm text-slate-500">Tạo "Gems" chuyên môn; Thiết lập NotebookLM (Q&A, Podcast, Mindmap).</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-4">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="1" data-level="4" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-indigo-700">Cấp độ 4</p>
+                                        <p class="text-sm text-slate-500">Kết nối thành công MCP để AI đọc dữ liệu live từ Drive/Sheets cá nhân.</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category 3 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center mr-3 text-sm">3</span>
+                            Tìm Kiếm & Nghiên Cứu Học Thuật
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-1">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="2" data-level="1" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 1</p>
+                                        <p class="text-sm text-slate-500">Dùng Perplexity hoặc Consensus thay cho Google Search.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-2">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="2" data-level="2" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 2</p>
+                                        <p class="text-sm text-slate-500">Dùng Grok bắt kịp xu hướng; Chạy Gemini Deep Research báo cáo.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-3">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="2" data-level="3" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-teal-700">Cấp độ 3</p>
+                                        <p class="text-sm text-slate-500">Tạo "Spaces" trên Perplexity; Hỏi Consensus bằng PICO tiếng Anh.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-4">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="2" data-level="4" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-indigo-700">Cấp độ 4</p>
+                                        <p class="text-sm text-slate-500">Dùng Medical Mode lọc RCTs; Phối hợp quy trình Grok -> Claude -> GPT.</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category 4 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center mr-3 text-sm">4</span>
+                            Xử Lý Media & Xây Dựng Thương Hiệu
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-1">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="3" data-level="1" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 1</p>
+                                        <p class="text-sm text-slate-500">Sinh ra được 1 bức ảnh hoặc đoạn video AI bất kỳ.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-2">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="3" data-level="2" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 2</p>
+                                        <p class="text-sm text-slate-500">GPT Image 2.0 có chữ đúng liều lượng; Veo3 tạo video chuẩn Y Dược.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-3">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="3" data-level="3" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-teal-700">Cấp độ 3</p>
+                                        <p class="text-sm text-slate-500">Chỉnh sửa chi tiết ảnh bằng giọng nói; Viết code HTML/CSS qua Codex.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-4">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="3" data-level="4" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-indigo-700">Cấp độ 4</p>
+                                        <p class="text-sm text-slate-500">Đưa website cá nhân lên Vercel hoạt động live (ten-duoc-si.vercel.app).</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category 5 -->
+                    <div class="mb-8">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                            <span class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center mr-3 text-sm">5</span>
+                            Tự Động Hóa & Quản Lý Cuộc Họp
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-1">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="4" data-level="1" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 1</p>
+                                        <p class="text-sm text-slate-500">Upload âm thanh họp lên AI để lấy transcript văn bản.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-2">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="4" data-level="2" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-slate-700">Cấp độ 2</p>
+                                        <p class="text-sm text-slate-500">Tạo Biên bản họp có Action Items & Deadline rõ ràng qua AI.</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-3">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="4" data-level="3" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-teal-700">Cấp độ 3</p>
+                                        <p class="text-sm text-slate-500">Thiết lập Workflow 5 phút buổi sáng (Gmail, Drive, Calendar).</p>
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="skill-card bg-white p-4 rounded-xl border border-slate-200 level-4">
+                                <label class="flex items-start cursor-pointer">
+                                    <input type="checkbox" class="custom-checkbox mt-1 mr-3" data-category="4" data-level="4" onchange="updateUI()">
+                                    <div>
+                                        <p class="font-semibold text-indigo-700">Cấp độ 4</p>
+                                        <p class="text-sm text-slate-500">Dùng Codex viết script Excel; Thiết lập Antigravity tự động phân loại file.</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <hr class="border-slate-200">
+
+                <!-- Action Plan Display -->
+                <div id="plan-section" class="pt-4">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-2xl font-bold text-slate-800">Kế Hoạch Hành Động</h2>
+                        <span id="planLabel" class="px-3 py-1 rounded-full text-xs font-bold uppercase">Chưa xác định</span>
+                    </div>
+                    
+                    <div id="planContent" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm min-h-[200px] flex items-center justify-center text-slate-400 italic">
+                        Hãy chọn các kỹ năng bạn đã đạt được ở phía trên để nhận lộ trình rèn luyện cá nhân hóa...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-16 pt-8 border-t border-slate-200 text-center text-slate-400 text-sm">
+            <p>&copy; 2024 AI Ứng Dụng Y - Dược dành cho Dược sĩ. Thiết kế cho sự phát triển chuyên môn bền vững.</p>
+        </footer>
+    </div>
+
+    <script>
+        const categories = [
+            "Tư duy Lệnh",
+            "Kết nối Dữ liệu",
+            "Nghiên cứu",
+            "Xử lý Media",
+            "Tự động hóa"
+        ];
+
+        let myChart;
+
+        function initChart() {
+            const ctx = document.getElementById('skillsChart').getContext('2d');
+            myChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: categories,
+                    datasets: [{
+                        label: 'Mức độ hiện tại',
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: 'rgba(13, 148, 136, 0.2)',
+                        borderColor: 'rgba(13, 148, 136, 1)',
+                        pointBackgroundColor: 'rgba(13, 148, 136, 1)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { display: true },
+                            suggestedMin: 0,
+                            suggestedMax: 4,
+                            ticks: { stepSize: 1, display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateUI() {
+            const checks = document.querySelectorAll('input[type="checkbox"]');
+            const catScores = [0, 0, 0, 0, 0];
+            let advancedCount = 0;
+
+            checks.forEach(check => {
+                if (check.checked) {
+                    const catIdx = parseInt(check.dataset.category);
+                    const level = parseInt(check.dataset.level);
+                    
+                    // Update radar data: store the max level achieved in each category
+                    if (level > catScores[catIdx]) {
+                        catScores[catIdx] = level;
+                    }
+
+                    // Count "Advanced/Mastery" (Level 3 & 4)
+                    if (level >= 3) {
+                        advancedCount++;
+                    }
+                }
+            });
+
+            // Update Chart
+            myChart.data.datasets[0].data = catScores;
+            myChart.update();
+
+            // Update Summary
+            document.getElementById('advancedCount').innerText = advancedCount;
+            const progressPercent = (advancedCount / 10) * 100; // Normalizing to 10 for visual impact
+            document.getElementById('progressBar').style.width = Math.min(progressPercent, 100) + '%';
+
+            // Status Badge & Action Plan Logic
+            const badge = document.getElementById('statusBadge');
+            const planLabel = document.getElementById('planLabel');
+            const planContent = document.getElementById('planContent');
+
+            if (advancedCount < 5) {
+                badge.innerText = "🥉 NHÓM 1: XÂY NỀN MÓNG";
+                badge.className = "text-center py-2 px-4 rounded-full bg-orange-100 text-orange-700 font-bold text-sm";
+                planLabel.innerText = "Giai đoạn 30 ngày tới";
+                planLabel.className = "px-3 py-1 rounded-full text-xs font-bold uppercase bg-orange-100 text-orange-700";
+                planContent.innerHTML = `
+                    <div class="text-left w-full">
+                        <p class="font-bold text-slate-800 mb-3">Bạn đang ở giai đoạn khởi động. Hãy biến AI thành thói quen!</p>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 1:</b> Làm chủ "Prompt 4 thành phần" và cài System Prompt cho vị trí của bạn.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 2:</b> Tập thói quen dùng Gemini tóm tắt mọi file PDF/Email thay vì đọc thủ công.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 3 & 4:</b> Thay thế 30% lượt Google Search bằng Perplexity để lấy nguồn y khoa.</li>
+                        </ul>
+                        <div class="mt-4 p-3 bg-teal-50 rounded-lg text-teal-800 text-xs font-medium">Mục tiêu: Tiết kiệm 45 phút mỗi ngày.</div>
+                    </div>
+                `;
+            } else if (advancedCount >= 5 && advancedCount <= 12) {
+                badge.innerText = "🥈 NHÓM 2: TĂNG TỐC THỰC CHIẾN";
+                badge.className = "text-center py-2 px-4 rounded-full bg-blue-100 text-blue-700 font-bold text-sm";
+                planLabel.innerText = "Giai đoạn 30 ngày tới";
+                planLabel.className = "px-3 py-1 rounded-full text-xs font-bold uppercase bg-blue-100 text-blue-700";
+                planContent.innerHTML = `
+                    <div class="text-left w-full">
+                        <p class="font-bold text-slate-800 mb-3">Rất tốt! Bạn đã có kỹ năng lẻ, giờ hãy kết nối chúng lại.</p>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 1:</b> Thiết lập "Workflow 5 phút": AI tóm tắt email và lịch trình ngay khi mở máy.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 2:</b> Xây thư viện NotebookLM cho Dược thư/SOP và nghe Podcast AI khi di chuyển.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tuần 3 & 4:</b> Phối hợp: Claude (Phân tích) -> GPT Image (Minh họa) -> Xuất báo cáo.</li>
+                        </ul>
+                        <div class="mt-4 p-3 bg-teal-50 rounded-lg text-teal-800 text-xs font-medium">Mục tiêu: Chất lượng tư vấn/báo cáo tăng vọt.</div>
+                    </div>
+                `;
+            } else {
+                badge.innerText = "🥇 NHÓM 3: LÀM CHỦ & TỰ ĐỘNG HÓA";
+                badge.className = "text-center py-2 px-4 rounded-full bg-purple-100 text-purple-700 font-bold text-sm";
+                planLabel.innerText = "Giai đoạn tiên phong";
+                planLabel.className = "px-3 py-1 rounded-full text-xs font-bold uppercase bg-purple-100 text-purple-700";
+                planContent.innerHTML = `
+                    <div class="text-left w-full">
+                        <p class="font-bold text-slate-800 mb-3">Xuất sắc! Bạn là một Dược sĩ 4.0 thực thụ.</p>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Tự động hóa:</b> Cài Antigravity tự phân loại đơn thuốc/báo cáo gửi về Drive.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Dữ liệu lớn:</b> Dùng Codex viết Python xử lý tồn kho hoặc báo cáo ADR định kỳ.</li>
+                            <li class="flex items-start"><span class="text-teal-500 mr-2">✔</span> <b>Thương hiệu:</b> Triển khai website cá nhân (Vercel) và trở thành Mentor AI.</li>
+                        </ul>
+                        <div class="mt-4 p-3 bg-teal-50 rounded-lg text-teal-800 text-xs font-medium">Mục tiêu: Giải phóng hoàn toàn các tác vụ lặp lại.</div>
+                    </div>
+                `;
+            }
+        }
+
+        window.onload = () => {
+            initChart();
+            updateUI();
+        };
+    </script>
+</body>
+</html>
